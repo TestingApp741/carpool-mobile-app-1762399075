@@ -1,0 +1,365 @@
+<header>
+  <h1>Carpool App Backend Smoke Test</h1>
+  <p>Quickly verify backend API endpoints and frontend integration points.</p>
+</header>
+<main>
+  <section aria-labelledby="auth-tests">
+    <h2 id="auth-tests">Authentication API</h2>
+    <form id="auth-form" aria-describedby="auth-desc">
+      <p id="auth-desc">Test user registration and login endpoints.</p>
+      <label for="email">Email:</label>
+      <input type="email" id="email" name="email" required autocomplete="username" />
+      <label for="password">Password:</label>
+      <input type="password" id="password" name="password" required autocomplete="current-password" minlength="8" />
+      <div class="button-group">
+        <button type="button" id="register-btn">Register</button>
+        <button type="button" id="login-btn">Login</button>
+      </div>
+    </form>
+    <pre id="auth-response" aria-live="polite" role="region" tabindex="0" class="response-box"></pre>
+  </section>
+
+  <section aria-labelledby="ride-tests">
+    <h2 id="ride-tests">Ride Management API</h2>
+    <form id="ride-form" aria-describedby="ride-desc">
+      <p id="ride-desc">Test ride creation and search endpoints.</p>
+      <label for="origin">Origin:</label>
+      <input type="text" id="origin" name="origin" required autocomplete="off" />
+      <label for="destination">Destination:</label>
+      <input type="text" id="destination" name="destination" required autocomplete="off" />
+      <label for="date">Date:</label>
+      <input type="date" id="date" name="date" required />
+      <label for="time">Time:</label>
+      <input type="time" id="time" name="time" required />
+      <label for="seats">Available Seats:</label>
+      <input type="number" id="seats" name="seats" min="1" max="10" value="1" required />
+      <div class="button-group">
+        <button type="button" id="create-ride-btn">Create Ride</button>
+        <button type="button" id="search-rides-btn">Search Rides</button>
+      </div>
+    </form>
+    <pre id="ride-response" aria-live="polite" role="region" tabindex="0" class="response-box"></pre>
+  </section>
+
+  <section aria-live="polite" aria-atomic="true" id="status-message" role="status" class="visually-hidden"></section>
+</main>
+
+<style>
+  :root {
+    --color-primary: #005a9c;
+    --color-secondary: #007acc;
+    --color-error: #d93025;
+    --color-success: #188038;
+    --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+      Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+  }
+  body {
+    margin: 1rem;
+    font-family: var(--font-family);
+    background: #f9f9f9;
+    color: #222;
+    line-height: 1.5;
+  }
+  header h1 {
+    font-size: 1.75rem;
+    margin-bottom: 0.25rem;
+  }
+  header p {
+    margin-top: 0;
+    color: #555;
+  }
+  main {
+    max-width: 600px;
+    margin: 1rem auto;
+    background: #fff;
+    padding: 1rem 1.5rem;
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.1);
+  }
+  section {
+    margin-bottom: 2rem;
+  }
+  h2 {
+    border-bottom: 2px solid var(--color-primary);
+    padding-bottom: 0.25rem;
+    margin-bottom: 1rem;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+  form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem 1rem;
+  }
+  label {
+    font-weight: 600;
+  }
+  input[type="email"],
+  input[type="password"],
+  input[type="text"],
+  input[type="date"],
+  input[type="time"],
+  input[type="number"] {
+    padding: 0.4rem 0.5rem;
+    font-size: 1rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease-in-out;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--color-secondary);
+    box-shadow: 0 0 3px var(--color-secondary);
+  }
+  .button-group {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.5rem;
+  }
+  button {
+    background-color: var(--color-primary);
+    color: white;
+    border: none;
+    padding: 0.5rem 1.25rem;
+    font-size: 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.2s ease-in-out;
+    flex: 1;
+  }
+  button:hover,
+  button:focus {
+    background-color: var(--color-secondary);
+    outline: none;
+  }
+  button:disabled {
+    background-color: #999;
+    cursor: not-allowed;
+  }
+  .response-box {
+    background: #222;
+    color: #eee;
+    padding: 1rem;
+    border-radius: 6px;
+    font-family: monospace, monospace;
+    font-size: 0.9rem;
+    max-height: 300px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    border: 0 !important;
+  }
+</style>
+
+<script>
+  (() => {
+    const apiBase = window.location.origin;
+
+    // Utility: Display status messages for screen readers
+    const statusMessageEl = document.getElementById('status-message');
+    function announceStatus(message) {
+      statusMessageEl.textContent = message;
+    }
+
+    // Utility: Format JSON prettily or fallback to string
+    function formatResponse(data) {
+      try {
+        return JSON.stringify(data, null, 2);
+      } catch {
+        return String(data);
+      }
+    }
+
+    // Utility: Handle fetch errors gracefully
+    async function safeFetch(url, options = {}) {
+      try {
+        const response = await fetch(url, options);
+        const contentType = response.headers.get('content-type') || '';
+        let data;
+        if (contentType.includes('application/json')) {
+          data = await response.json();
+        } else {
+          data = await response.text();
+        }
+        if (!response.ok) {
+          throw new Error(
+            `HTTP ${response.status} - ${response.statusText}\n${formatResponse(data)}`
+          );
+        }
+        return data;
+      } catch (error) {
+        throw new Error(error.message || 'Network error');
+      }
+    }
+
+    // Authentication form elements
+    const authForm = document.getElementById('auth-form');
+    const emailInput = authForm.querySelector('#email');
+    const passwordInput = authForm.querySelector('#password');
+    const registerBtn = authForm.querySelector('#register-btn');
+    const loginBtn = authForm.querySelector('#login-btn');
+    const authResponseBox = document.getElementById('auth-response');
+
+    // Ride form elements
+    const rideForm = document.getElementById('ride-form');
+    const originInput = rideForm.querySelector('#origin');
+    const destinationInput = rideForm.querySelector('#destination');
+    const dateInput = rideForm.querySelector('#date');
+    const timeInput = rideForm.querySelector('#time');
+    const seatsInput = rideForm.querySelector('#seats');
+    const createRideBtn = rideForm.querySelector('#create-ride-btn');
+    const searchRidesBtn = rideForm.querySelector('#search-rides-btn');
+    const rideResponseBox = document.getElementById('ride-response');
+
+    // Disable buttons during requests to prevent duplicate submissions
+    function setButtonsDisabled(buttons, disabled) {
+      buttons.forEach((btn) => (btn.disabled = disabled));
+    }
+
+    // Clear response boxes
+    function clearResponses() {
+      authResponseBox.textContent = '';
+      rideResponseBox.textContent = '';
+    }
+
+    // Register user
+    registerBtn.addEventListener('click', async () => {
+      clearResponses();
+      if (!authForm.checkValidity()) {
+        authForm.reportValidity();
+        return;
+      }
+      setButtonsDisabled([registerBtn, loginBtn], true);
+      announceStatus('Registering user...');
+      try {
+        const payload = {
+          email: emailInput.value.trim(),
+          password: passwordInput.value,
+        };
+        const data = await safeFetch(`${apiBase}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        authResponseBox.textContent = formatResponse(data);
+        announceStatus('User registration successful.');
+      } catch (error) {
+        authResponseBox.textContent = `Error: ${error.message}`;
+        announceStatus('User registration failed.');
+      } finally {
+        setButtonsDisabled([registerBtn, loginBtn], false);
+        authResponseBox.focus();
+      }
+    });
+
+    // Login user
+    loginBtn.addEventListener('click', async () => {
+      clearResponses();
+      if (!authForm.checkValidity()) {
+        authForm.reportValidity();
+        return;
+      }
+      setButtonsDisabled([registerBtn, loginBtn], true);
+      announceStatus('Logging in user...');
+      try {
+        const payload = {
+          email: emailInput.value.trim(),
+          password: passwordInput.value,
+        };
+        const data = await safeFetch(`${apiBase}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        authResponseBox.textContent = formatResponse(data);
+        announceStatus('User login successful.');
+      } catch (error) {
+        authResponseBox.textContent = `Error: ${error.message}`;
+        announceStatus('User login failed.');
+      } finally {
+        setButtonsDisabled([registerBtn, loginBtn], false);
+        authResponseBox.focus();
+      }
+    });
+
+    // Create ride
+    createRideBtn.addEventListener('click', async () => {
+      clearResponses();
+      if (!rideForm.checkValidity()) {
+        rideForm.reportValidity();
+        return;
+      }
+      setButtonsDisabled([createRideBtn, searchRidesBtn], true);
+      announceStatus('Creating ride...');
+      try {
+        const payload = {
+          origin: originInput.value.trim(),
+          destination: destinationInput.value.trim(),
+          date: dateInput.value,
+          time: timeInput.value,
+          available_seats: Number(seatsInput.value),
+        };
+        const data = await safeFetch(`${apiBase}/api/rides/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        rideResponseBox.textContent = formatResponse(data);
+        announceStatus('Ride creation successful.');
+      } catch (error) {
+        rideResponseBox.textContent = `Error: ${error.message}`;
+        announceStatus('Ride creation failed.');
+      } finally {
+        setButtonsDisabled([createRideBtn, searchRidesBtn], false);
+        rideResponseBox.focus();
+      }
+    });
+
+    // Search rides
+    searchRidesBtn.addEventListener('click', async () => {
+      clearResponses();
+      if (!rideForm.checkValidity()) {
+        rideForm.reportValidity();
+        return;
+      }
+      setButtonsDisabled([createRideBtn, searchRidesBtn], true);
+      announceStatus('Searching rides...');
+      try {
+        const params = new URLSearchParams({
+          origin: originInput.value.trim(),
+          destination: destinationInput.value.trim(),
+          date: dateInput.value,
+          time: timeInput.value,
+        });
+        const data = await safeFetch(`${apiBase}/api/rides/search?${params.toString()}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        });
+        rideResponseBox.textContent = formatResponse(data);
+        announceStatus('Ride search successful.');
+      } catch (error) {
+        rideResponseBox.textContent = `Error: ${error.message}`;
+        announceStatus('Ride search failed.');
+      } finally {
+        setButtonsDisabled([createRideBtn, searchRidesBtn], false);
+        rideResponseBox.focus();
+      }
+    });
+
+    // Accessibility: focus first input on page load
+    window.addEventListener('load', () => {
+      emailInput.focus();
+    });
+  })();
+</script>
